@@ -108,7 +108,9 @@ export function createMcpServer(userId, { isAdmin = false } = {}) {
         'update and delete the authenticated user\'s code snippets, and to read snippets shared ' +
         'with them (public, or shared with them directly or through a group). Each snippet has a title, ' +
         'description, categories (tags), and one or more file "fragments" (each with a file name, ' +
-        'language and code). Start with list_snippets or list_metadata to discover what exists.',
+        'language and code). Categories starting with "folder:" represent folders and category names ' +
+        'cannot contain commas. Before creating or updating snippets, call list_metadata and reuse ' +
+        'existing folder and tag names. Start with list_snippets or list_metadata to discover what exists.',
     }
   );
 
@@ -124,7 +126,7 @@ export function createMcpServer(userId, { isAdmin = false } = {}) {
           .enum(['mine', 'shared'])
           .optional()
           .describe('mine (default): your own snippets; shared: public snippets plus snippets shared with you'),
-        search: z.string().optional().describe('Free-text search over title, description and (by default) code'),
+        search: z.string().optional().describe('Space-separated keywords matched with AND across title, description, folder/tag names (excluding type: tags), and (by default) code'),
         searchCode: z.boolean().optional().describe('Whether search also matches code content (default true)'),
         language: z.string().optional().describe('Only snippets containing a fragment in this language'),
         categories: z.array(z.string()).optional().describe('Only snippets that have ALL of these categories/tags'),

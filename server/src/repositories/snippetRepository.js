@@ -8,8 +8,13 @@ export function getVisibility(snippet) {
   return "private";
 }
 
-class SnippetRepository {
-  constructor() {
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+export class SnippetRepository {
+  constructor(dbProvider = getDb) {
+    this.getDb = dbProvider;
     this.selectAllStmt = null;
     this.selectPublicStmt = null;
     this.insertSnippetStmt = null;
@@ -31,7 +36,7 @@ class SnippetRepository {
   }
 
   #initializeStatements() {
-    const db = getDb();
+    const db = this.getDb();
 
     if (!this.selectAllStmt) {
       this.selectAllStmt = db.prepare(`
@@ -315,7 +320,7 @@ class SnippetRepository {
   }) {
     this.#initializeStatements();
     try {
-      const db = getDb();
+      const db = this.getDb();
 
       return db.transaction(() => {
         const insertResult = this.insertSnippetStmt.run(
@@ -365,7 +370,7 @@ class SnippetRepository {
   ) {
     this.#initializeStatements();
     try {
-      const db = getDb();
+      const db = this.getDb();
 
       return db.transaction(() => {
         // Callers must check edit permission first (see SnippetService.updateSnippet).
@@ -411,7 +416,7 @@ class SnippetRepository {
   restore(id, userId) {
     this.#initializeStatements();
     try {
-      const db = getDb();
+      const db = this.getDb();
       return db.transaction(() => {
         this.restoreSnippetStmt.run(id, userId);
       })();
@@ -424,7 +429,7 @@ class SnippetRepository {
   moveToRecycle(id, userId) {
     this.#initializeStatements();
     try {
-      const db = getDb();
+      const db = this.getDb();
       return db.transaction(() => {
         const snippet = this.selectByIdStmt.get(id, userId, userId, userId);
         if (snippet && snippet.user_id === userId) {
@@ -453,7 +458,7 @@ class SnippetRepository {
   delete(id, userId) {
     this.#initializeStatements();
     try {
-      const db = getDb();
+      const db = this.getDb();
 
       return db.transaction(() => {
         const deletedSnippet = this.deleteSnippetStmt.get(id, userId); // get() will return deleted row
@@ -468,7 +473,7 @@ class SnippetRepository {
   deleteExpired() {
     this.#initializeStatements();
     try {
-      const db = getDb();
+      const db = this.getDb();
       const currentTime = new Date().toISOString();
       db.transaction(() => {
         this.deleteExpiredSnippetsStmt.run(currentTime);
@@ -585,17 +590,29 @@ class SnippetRepository {
       }
 
       if (filters.search) {
-        sql += ` AND (s.title LIKE ? OR s.description LIKE ?`;
-        params.push(`%${filters.search}%`, `%${filters.search}%`);
+        const terms = filters.search.trim().split(/\s+/).filter(Boolean);
+        for (const term of terms) {
+          const pattern = `%${escapeLikePattern(term)}%`;
+          sql += ` AND (s.title LIKE ? ESCAPE '\\' OR s.description LIKE ? ESCAPE '\\'`;
+          params.push(pattern, pattern);
 
-        if (filters.searchCode) {
           sql += ` OR EXISTS (
-            SELECT 1 FROM fragments f
-            WHERE f.snippet_id = s.id AND f.code LIKE ?
+            SELECT 1 FROM categories c_search
+            WHERE c_search.snippet_id = s.id
+              AND c_search.name NOT LIKE 'type:%'
+              AND (CASE WHEN c_search.name LIKE 'folder:%' THEN substr(c_search.name, 8) ELSE c_search.name END) LIKE ? ESCAPE '\\'
           )`;
-          params.push(`%${filters.search}%`);
+          params.push(pattern);
+
+          if (filters.searchCode) {
+            sql += ` OR EXISTS (
+              SELECT 1 FROM fragments f
+              WHERE f.snippet_id = s.id AND f.code LIKE ? ESCAPE '\\'
+            )`;
+            params.push(pattern);
+          }
+          sql += `)`;
         }
-        sql += `)`;
       }
 
       if (filters.language) {
@@ -634,7 +651,7 @@ class SnippetRepository {
       sql += ` LIMIT ? OFFSET ?`;
       params.push(limit, offset);
 
-      const db = getDb();
+      const db = this.getDb();
       const stmt = db.prepare(sql);
       const rows = stmt.all(...params);
 
@@ -650,7 +667,7 @@ class SnippetRepository {
 
   getMetadata(userId = null, viewerId = null, sharedViewerId = null) {
     this.#initializeStatements();
-    const db = getDb();
+    const db = this.getDb();
 
     try {
       const scope = scopeFilter({ userId, viewerId, sharedViewerId });
