@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useMemo, memo, useImperativeHandle, forwardRef } from 'react';
-import { Search, X } from 'lucide-react';
+import { Folder, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import BaseDropdown, { BaseDropdownRef } from '../common/dropdowns/BaseDropdown';
 import { IconButton } from '../common/buttons/IconButton';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
+import { describeCategory } from '../../utils/categories/categoryUtils';
 import { debounce } from '../../utils/helpers/debounce';
 
 interface SearchBarProps {
@@ -115,8 +116,9 @@ export const SearchBar = memo(forwardRef<SearchBarRef, SearchBarProps>(({
   };
 
   const handleSelect = (option: string) => {
-    const newCategory = option.startsWith(`${translate('categories.addNew')}:`)
-      ? option.slice(9).trim()
+    const addNewPrefix = `${translate('categories.addNew')}:`;
+    const newCategory = option.startsWith(addNewPrefix)
+      ? option.slice(addNewPrefix.length).trim()
       : option;
 
     // Remove the hashtag portion from the search
@@ -149,6 +151,17 @@ export const SearchBar = memo(forwardRef<SearchBarRef, SearchBarProps>(({
         onChange={handleInputChange}
         onSelect={handleSelect}
         getSections={getSections}
+        renderItem={(item) => {
+          const { label, isFolder } = describeCategory(item);
+          return isFolder ? (
+            <>
+              <Folder size={14} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </>
+          ) : (
+            <span className="truncate">{item}</span>
+          );
+        }}
         placeholder={placeholder}
         className="h-10 mt-0 bg-light-surface dark:bg-dark-surface"
         showChevron={false}

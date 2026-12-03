@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createInstance } from "i18next";
 import { MemoryRouter } from "react-router-dom";
 import { I18nextProvider, initReactI18next } from "react-i18next";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Snippet } from "../../../types/snippets";
 import { resources } from "../../../i18n/resources";
 import { SnippetCard } from "./SnippetCard";
@@ -84,7 +84,8 @@ describe("SnippetCard", () => {
 
   const renderSnippetCard = async (
     snippet: Snippet,
-    viewMode: "grid" | "list" = "grid"
+    viewMode: "grid" | "list" = "grid",
+    options: { showCategories?: boolean; onCategoryClick?: (category: string) => void } = {}
   ) => {
     await act(async () => {
       root.render(
@@ -101,11 +102,11 @@ describe("SnippetCard", () => {
               onEdit={() => {}}
               onShare={() => {}}
               onDuplicate={() => {}}
-              onCategoryClick={() => {}}
+              onCategoryClick={options.onCategoryClick ?? (() => {})}
               compactView={false}
               showCodePreview={false}
               previewLines={4}
-              showCategories={false}
+              showCategories={options.showCategories ?? false}
               showLineNumbers={false}
               isPublicView={false}
               isRecycleView={false}
@@ -160,5 +161,28 @@ describe("SnippetCard", () => {
 
     expect(container.querySelector('[role="img"][aria-label="Pinned"]')).not.toBeNull();
     expect(container.querySelector(".bg-orange-100")).toBeNull();
+  });
+
+  it("allows clicking folder labels in grid and list views to filter by folder", async () => {
+    for (const mode of ["grid", "list"] as const) {
+      const onCategoryClick = vi.fn();
+      await renderSnippetCard(
+        createSnippet({ categories: ["folder:clients/體育局-id", "type:howto"] }),
+        mode,
+        { showCategories: true, onCategoryClick }
+      );
+
+      const folderButton = Array.from(container.querySelectorAll("button")).find(
+        (button) => button.textContent?.trim() === "clients/體育局-id"
+      );
+      expect(folderButton).not.toBeUndefined();
+      expect(folderButton?.getAttribute("title")).toBe("folder:clients/體育局-id");
+
+      await act(async () => {
+        folderButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+
+      expect(onCategoryClick).toHaveBeenCalledWith("folder:clients/體育局-id");
+    }
   });
 });

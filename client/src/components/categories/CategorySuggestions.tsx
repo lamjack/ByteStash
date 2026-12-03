@@ -98,9 +98,10 @@ const CategorySuggestions: React.FC<CategorySuggestionsProps> = ({
   };
 
   const handleSelect = (option: string) => {
+    const addNewPrefix = `${addNewLabel}:`;
     let newCategory;
-    if (option.startsWith(`${addNewLabel}:`)) {
-      newCategory = option.slice(9).trim();
+    if (option.startsWith(addNewPrefix)) {
+      newCategory = option.slice(addNewPrefix.length).trim();
     } else {
       newCategory = option;
     }
@@ -131,10 +132,12 @@ const CategorySuggestions: React.FC<CategorySuggestionsProps> = ({
         const { label, isFolder } = describeCategory(item);
         return isFolder ? (
           <>
-            <Folder size={14} aria-hidden="true" />
-            {label}
+            <Folder size={14} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{label}</span>
           </>
-        ) : item;
+        ) : (
+          <span className="truncate">{item}</span>
+        );
       }}
       placeholder={placeholder}
       className={className}

@@ -277,11 +277,17 @@ export const SnippetCard: React.FC<SnippetCardProps> = ({
   const renderCategoryLabels = (className: string) =>
     showCategories && taxonomy.categories.length > 0 ? (
       <div className={className}>
-        <FolderTree size={14} aria-hidden="true" />
+        <FolderTree size={14} className="shrink-0" aria-hidden="true" />
         {taxonomy.categories.map((category) => (
-          <span key={category.value} className="truncate">
+          <button
+            key={category.value}
+            type="button"
+            title={category.value}
+            onClick={(event) => handleCategoryClick(event, category.value)}
+            className="pointer-events-auto relative z-20 max-w-full truncate rounded px-1 py-0.5 text-left transition-colors hover:bg-light-hover hover:text-light-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:hover:bg-dark-hover dark:hover:text-dark-text dark:focus-visible:ring-dark-primary"
+          >
             {category.label}
-          </span>
+          </button>
         ))}
       </div>
     ) : null;
@@ -325,7 +331,7 @@ export const SnippetCard: React.FC<SnippetCardProps> = ({
             <SnippetCardLink snippetId={snippet.id} title={snippet.title} />
           )}
           <div className="min-w-0 basis-full pointer-events-none relative z-10 md:basis-0 md:flex-1">
-            {renderCategoryLabels("mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-light-text-secondary dark:text-dark-text-secondary")}
+            {renderCategoryLabels("mb-1 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-light-text-secondary dark:text-dark-text-secondary")}
             <h3 className="text-base font-semibold leading-snug break-words text-light-text dark:text-dark-text">
               {snippet.title}
             </h3>
@@ -353,7 +359,7 @@ export const SnippetCard: React.FC<SnippetCardProps> = ({
             <SnippetCardLink snippetId={snippet.id} title={snippet.title} />
           )}
           <div className="pointer-events-none relative z-10 p-4">
-            {renderCategoryLabels("mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary")}
+            {renderCategoryLabels("mb-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary")}
             <div className="flex items-start gap-4">
               <div className="min-w-0 flex-1">
                 <h3
