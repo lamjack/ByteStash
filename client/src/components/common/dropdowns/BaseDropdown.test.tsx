@@ -3,8 +3,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BaseDropdown from "./BaseDropdown";
 
+const translations: Record<string, string> = {
+  "baseDropdown.addNewLabel": "Add new",
+};
+
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => translations[key] ?? key }),
 }));
 
 const getStackingLevel = (element: Element) => {
@@ -63,5 +67,40 @@ describe("BaseDropdown", () => {
     expect(getStackingLevel(suggestions!)).toBeGreaterThan(
       getStackingLevel(pageContent!)
     );
+  });
+
+  it("strips localized add-new prefixes without truncating prefixed category names", async () => {
+    translations["baseDropdown.addNewLabel"] = "新增";
+    const onSelect = vi.fn();
+
+    try {
+      await act(async () => {
+        root.render(
+          <BaseDropdown
+            value="folder:clients/id"
+            onChange={() => {}}
+            onSelect={onSelect}
+            getSections={() => [
+              { title: "新增", items: ["新增: folder:clients/id"] },
+            ]}
+          />
+        );
+      });
+
+      const input = container.querySelector("input");
+      await act(async () => {
+        input!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+
+      const option = container.querySelector('[role="option"]');
+      expect(option).not.toBeNull();
+      await act(async () => {
+        option!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+
+      expect(onSelect).toHaveBeenCalledWith("folder:clients/id");
+    } finally {
+      translations["baseDropdown.addNewLabel"] = "Add new";
+    }
   });
 });

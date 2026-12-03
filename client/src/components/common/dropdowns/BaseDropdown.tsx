@@ -119,8 +119,9 @@ const BaseDropdown = forwardRef<BaseDropdownRef, BaseDropdownProps>(({
   const addNewLabel = translate('baseDropdown.addNewLabel');
 
   const handleOptionClick = (option: string) => {
-    const finalValue = option.startsWith(`${addNewLabel}:`)
-      ? option.slice(9).trim()
+    const addNewPrefix = `${addNewLabel}:`;
+    const finalValue = option.startsWith(addNewPrefix)
+      ? option.slice(addNewPrefix.length).trim()
       : option;
     setInternalValue(finalValue);
     onSelect(finalValue);

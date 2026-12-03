@@ -9,6 +9,30 @@ export class VisibilityError extends Error {
   }
 }
 
+export function validateCategories(categories) {
+  if (categories === undefined) return undefined;
+  if (categories === null) return [];
+  if (!Array.isArray(categories)) {
+    throw new VisibilityError("Categories must be a list of strings", 400);
+  }
+  const seen = new Set();
+  const normalized = [];
+  for (const category of categories) {
+    if (typeof category !== "string") {
+      throw new VisibilityError("Each category name must be a string", 400);
+    }
+    if (category.includes(",")) {
+      throw new VisibilityError("Category names cannot contain commas", 400);
+    }
+    const clean = category.trim().toLowerCase();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      normalized.push(clean);
+    }
+  }
+  return normalized;
+}
+
 const EDIT_PERMISSIONS = ["owner", "readonly"];
 const SHARE_PERMISSIONS = ["view", "edit"];
 
@@ -129,11 +153,15 @@ function resolveVisibility(snippetData, { userId, isAdmin = false, existing = nu
   return { isPublic: 0, shares };
 }
 
-class SnippetService {
+export class SnippetService {
+  constructor(repo = snippetRepository) {
+    this.repo = repo;
+  }
+
   async getAllSnippets(userId) {
     try {
       Logger.debug("Service: Getting all snippets for user:", userId);
-      const result = await snippetRepository.findAll(userId);
+      const result = await this.repo.findAll(userId);
       Logger.debug(`Service: Retrieved ${result.length} snippets`);
       return result;
     } catch (error) {
@@ -145,7 +173,7 @@ class SnippetService {
   async getAllPublicSnippets() {
     try {
       Logger.debug("Service: Getting all public snippets");
-      const result = await snippetRepository.findAllPublic();
+      const result = await this.repo.findAllPublic();
       Logger.debug(`Service: Retrieved ${result.length} public snippets`);
       return result;
     } catch (error) {
@@ -157,9 +185,11 @@ class SnippetService {
   async createSnippet(snippetData, userId, { isAdmin = false } = {}) {
     try {
       Logger.debug("Service: Creating new snippet for user:", userId);
+      const categories = validateCategories(snippetData.categories);
       const visibility = resolveVisibility(snippetData, { userId, isAdmin });
-      const result = await snippetRepository.create({
+      const result = await this.repo.create({
         ...snippetData,
+        ...(categories !== undefined ? { categories } : {}),
         userId,
         ...visibility,
         editPermission: resolveEditPermission(snippetData),
@@ -180,7 +210,7 @@ class SnippetService {
         "for user:",
         userId
       );
-      const result = await snippetRepository.moveToRecycle(id, userId);
+      const result = await this.repo.moveToRecycle(id, userId);
       if (!result) {
         Logger.debug(
           "Service: Snippet not found or already moved to recycle bin"
@@ -201,7 +231,7 @@ class SnippetService {
       this.deleteExpiredSnippets();
 
       Logger.debug("Service: Getting recycled snippets for user:", userId);
-      const result = await snippetRepository.findAllDeleted(userId);
+      const result = await this.repo.findAllDeleted(userId);
       Logger.debug(`Service: Retrieved ${result.length} recycled snippets`);
       return result;
       // return {};
@@ -214,7 +244,7 @@ class SnippetService {
   async deleteExpiredSnippets() {
     try {
       Logger.debug("Service: Deleting expired snippets");
-      await snippetRepository.deleteExpired();
+      await this.repo.deleteExpired();
       Logger.debug(`Service: Deleted expired snippets`);
     } catch (error) {
       Logger.error("Service Error - deleteExpiredSnippets:", error);
@@ -225,7 +255,7 @@ class SnippetService {
   async deleteSnippet(id, userId) {
     try {
       Logger.debug("Service: Deleting snippet:", id, "for user:", userId);
-      const result = await snippetRepository.delete(id, userId);
+      const result = await this.repo.delete(id, userId);
       Logger.debug(
         "Service: Delete operation result:",
         result ? "Success" : "Not Found"
@@ -240,7 +270,7 @@ class SnippetService {
   async restoreSnippet(id, userId) {
     try {
       Logger.debug("Service: Restoring snippet:", id, "for user:", userId);
-      await snippetRepository.restore(id, userId);
+      await this.repo.restore(id, userId);
       Logger.debug("Service: Restore operation result:", "Success");
       return { id };
     } catch (error) {
@@ -252,7 +282,7 @@ class SnippetService {
   async updateSnippet(id, snippetData, userId, { isAdmin = false } = {}) {
     try {
       Logger.debug("Service: Updating snippet:", id, "for user:", userId);
-      const existing = snippetRepository.findById(id, userId);
+      const existing = this.repo.findById(id, userId);
       if (!existing) return null;
 
       let settings;
@@ -277,9 +307,14 @@ class SnippetService {
         throw new VisibilityError("You do not have permission to edit this snippet", 404);
       }
 
-      const result = await snippetRepository.update(
+      const categories = validateCategories(snippetData.categories);
+      const result = await this.repo.update(
         id,
-        { ...snippetData, ...settings },
+        {
+          ...snippetData,
+          ...(categories !== undefined ? { categories } : {}),
+          ...settings,
+        },
         userId
       );
       Logger.debug(
@@ -300,7 +335,7 @@ class SnippetService {
         id,
         userId != null ? `for user: ${userId}` : "(public access)"
       );
-      const result = await snippetRepository.findById(id, userId);
+      const result = await this.repo.findById(id, userId);
       Logger.debug(
         "Service: Find by ID result:",
         result ? "Found" : "Not Found"
@@ -326,7 +361,7 @@ class SnippetService {
         "for user:",
         userId
       );
-      const result = await snippetRepository.setPinned(id, value, userId);
+      const result = await this.repo.setPinned(id, value, userId);
       Logger.debug(
         "Service: Set pinned operation result:",
         result ? "Success" : "Not Found"
@@ -348,7 +383,7 @@ class SnippetService {
         "for user:",
         userId
       );
-      const result = await snippetRepository.setFavorite(id, value, userId);
+      const result = await this.repo.setFavorite(id, value, userId);
       Logger.debug(
         "Service: Set favorite operation result:",
         result ? "Success" : "Not Found"
@@ -374,7 +409,7 @@ class SnippetService {
         "offset:",
         offset
       );
-      const result = await snippetRepository.findAllPaginated({
+      const result = await this.repo.findAllPaginated({
         userId,
         viewerId,
         sharedViewerId,
@@ -399,7 +434,7 @@ class SnippetService {
         "Service: Getting metadata for",
         userId !== null ? `user: ${userId}` : "public snippets"
       );
-      const result = await snippetRepository.getMetadata(userId, viewerId, sharedViewerId);
+      const result = await this.repo.getMetadata(userId, viewerId, sharedViewerId);
       Logger.debug(
         `Service: Retrieved ${result.categories.length} categories, ${result.languages.length} languages`
       );

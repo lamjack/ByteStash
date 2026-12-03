@@ -15,6 +15,7 @@ import {
   SnippetsQueryKey,
 } from "../../../../hooks/useSnippetsQuery";
 import { PageContainer } from "../../../common/layout/PageContainer";
+import ActiveCategoryFilterBar from "../../../categories/ActiveCategoryFilterBar";
 import SnippetEmptyState from "../../list/SnippetEmptyState";
 import SnippetList from "../../list/SnippetList";
 
@@ -237,25 +238,11 @@ const SnippetContentArea: React.FC<SnippetContentAreaProps> = ({
 
   return (
     <>
-      {filters.categories.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <span className="text-sm text-light-text-secondary dark:text-dark-text-secondary">
-            {translate('filter.filteredByCategories')}:
-          </span>
-          {filters.categories.map((category, index) => (
-            <button
-              key={index}
-              onClick={() => onCategoryClick(category)}
-              className="flex items-center gap-1 px-2 py-1 text-sm rounded-md bg-light-primary/20 dark:bg-dark-primary/20 text-light-primary dark:text-dark-primary hover:bg-light-primary/30 dark:hover:bg-dark-primary/30"
-            >
-              <span>{category}</span>
-              <span className="text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text dark:hover:text-dark-text">
-                ×
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+      <ActiveCategoryFilterBar
+        label={translate('filter.filteredByCategories')}
+        categories={filters.categories}
+        onCategoryClick={onCategoryClick}
+      />
 
       <SnippetList
         snippets={snippets}
